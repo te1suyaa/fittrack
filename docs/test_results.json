@@ -1,0 +1,100 @@
+{
+  "1_register_valid": {
+    "request": "POST /api/auth/register/ {\"username\":\"alice\",\"email\":\"alice@example.com\",\"password\":\"securePass123\",\"password2\":\"securePass123\"}",
+    "response": {"message": "Пользователь alice успешно создан", "token": "17a9f1a2e7e6903e1ce49096831828efe095000d", "user_id": 2, "username": "alice"},
+    "status": 201,
+    "expected": 201,
+    "result": "PASS"
+  },
+  "2_register_password_mismatch": {
+    "request": "POST /api/auth/register/ {\"username\":\"alice2\",\"password\":\"securePass123\",\"password2\":\"differentPass\"}",
+    "response": {"password": ["Пароли не совпадают."]},
+    "status": 400,
+    "expected": 400,
+    "result": "PASS"
+  },
+  "3_obtain_token": {
+    "request": "POST /api/auth/token/ username=alice&password=securePass123",
+    "response": {"token": "17a9f1a2e7e6903e1ce49096831828efe095000d"},
+    "status": 200,
+    "expected": 200,
+    "result": "PASS"
+  },
+  "4_list_without_token": {
+    "request": "GET /api/workouts/",
+    "response": {"detail": "Authentication credentials were not provided."},
+    "status": 401,
+    "expected": 401,
+    "result": "PASS"
+  },
+  "5_create_workout": {
+    "request": "POST /api/workouts/ {\"type\":\"cardio\",\"duration_min\":30,\"calories\":250,\"date\":\"2026-06-14\",\"notes\":\"Утренняя пробежка в парке\",\"is_completed\":true}",
+    "response": {"id": 1, "owner_username": "alice", "type_display": "Кардио", "type": "cardio", "duration_min": 30, "calories": 250, "date": "2026-06-14", "is_completed": true},
+    "status": 201,
+    "expected": 201,
+    "result": "PASS"
+  },
+  "6_list_workouts": {
+    "request": "GET /api/workouts/ (Authorization: Token alice)",
+    "response": {"count": 3, "results": "[3 workouts: cardio, strength, yoga]"},
+    "status": 200,
+    "expected": 200,
+    "result": "PASS"
+  },
+  "7_partial_update": {
+    "request": "PATCH /api/workouts/1/ {\"calories\":280}",
+    "response": {"id": 1, "calories": 280, "type": "cardio"},
+    "status": 200,
+    "expected": 200,
+    "result": "PASS"
+  },
+  "8_delete_own_object": {
+    "request": "DELETE /api/workouts/3/ (Authorization: Token alice)",
+    "response": "(no content)",
+    "status": 204,
+    "expected": 204,
+    "result": "PASS"
+  },
+  "9_access_other_users_object": {
+    "request": "GET /api/workouts/1/ (Authorization: Token bob)",
+    "response": {"detail": "No Workout matches the given query."},
+    "status": 404,
+    "expected": 404,
+    "result": "PASS",
+    "note": "IsOwner permission works correctly - alice's workout invisible to bob"
+  },
+  "10_custom_action_stats": {
+    "weekly_summary": {
+      "request": "GET /api/workouts/weekly_summary/ (Authorization: Token alice)",
+      "response": {"period": "2026-06-07 — 2026-06-14", "total_min": 75, "total_cal": 580, "workouts_count": 2, "by_type": [{"type": "strength", "count": 1, "total_duration_min": 45, "total_calories": 300}, {"type": "cardio", "count": 1, "total_duration_min": 30, "total_calories": 280}]},
+      "status": 200
+    },
+    "stats": {
+      "request": "GET /api/workouts/stats/ (Authorization: Token alice)",
+      "response": {"total_workouts": 2, "type_distribution": [{"type": "cardio", "count": 1}, {"type": "strength", "count": 1}], "avg_duration_min": 37.5, "avg_calories": 290.0, "completed_count": 2, "not_completed_count": 0},
+      "status": 200
+    },
+    "expected": 200,
+    "result": "PASS"
+  },
+  "11_filter_by_type": {
+    "request": "GET /api/workouts/?type=strength (Authorization: Token alice)",
+    "response": {"count": 1, "results": "[{id:2, type:strength, duration_min:45, calories:300}]"},
+    "status": 200,
+    "expected": 200,
+    "result": "PASS"
+  },
+  "12_invalid_post_data": {
+    "request": "POST /api/workouts/ {\"type\":\"cardio\",\"duration_min\":-5,\"calories\":-100,\"date\":\"2026-06-14\",\"notes\":\"test\"}",
+    "response": {"duration_min": ["Ensure this value is greater than or equal to 0."], "calories": ["Ensure this value is greater than or equal to 0."]},
+    "status": 400,
+    "expected": 400,
+    "result": "PASS"
+  },
+  "additional_checks": {
+    "swagger_ui": {"url": "/api/docs/", "status": 200},
+    "openapi_schema": {"url": "/api/schema/", "status": 200, "errors": 0},
+    "django_admin": {"url": "/admin/", "status": 302, "note": "redirects to login as expected"},
+    "migrations": "Applied successfully: core.0001_initial creates Workout model"
+  }
+}
